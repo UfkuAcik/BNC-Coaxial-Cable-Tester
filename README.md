@@ -1,4 +1,4 @@
-# BNC Coaxial Cable Quality Test System (`bnc-kablo-tester`)
+# BNC Coaxial Cable Quality Test System (`bnc-cable-tester`)
 
 A **PyQt6** automated test and **PDF reporting** application that uses a **Rigol DG822** (USB) function/arbitrary waveform generator and a **Rigol DS2302A** (Ethernet / LAN) oscilloscope to thoroughly characterize **75 Ω BNC coaxial patch cables** across electrical, time-domain, frequency-domain, digital eye-diagram, and EMI shielding metrics.
 
