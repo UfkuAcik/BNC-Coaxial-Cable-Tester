@@ -182,3 +182,12 @@ To verify signal analysis functions and PDF report generation without hardware a
 ```powershell
 .\.venv\Scripts\python.exe -m unittest tests\test_bnctest.py -v
 ```
+
+---
+
+## Support / Donate
+
+Enjoying this project? Instead of buying me a coffee, please consider supporting LÖSEV (Foundation for Children with Leukemia) with a donation.
+
+- [Donate to LÖSEV (English)](https://www.losev.org.tr/v6/en)
+- [Donate to LÖSEV (Direct Page — TR)](https://www.losev.org.tr/bagis)
