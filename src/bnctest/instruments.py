@@ -209,6 +209,7 @@ class Bench:
         o.write(":TRIG:COUP DC")
         o.write(":TIM:MAIN:OFFS 0")
         o.write(":TIM:MODE MAIN")
+        o.write(":CURS:MODE OFF")
         o.write(":RUN")
         time.sleep(0.08)
         o.write(":ACQ:MDEP 14000")
@@ -280,6 +281,16 @@ class Bench:
         o.write(":RUN")
         time.sleep(0.10)
 
+    def _ensure_stop(self):
+        """Safely stops Rigol DS2302A acquisition before reading :WAV:PRE? / :WAV:DATA?."""
+        o = self.osc
+        for _ in range(6):
+            o.write(":STOP")
+            time.sleep(0.05)
+            st = o.query(":TRIG:STAT?").strip().upper()
+            if "STOP" in st:
+                return
+
     def capture(self, tdiv: float, vdiv: float, offset: float = 0.0,
                 trig_level: float = 0.0, trig_slope: str = "POS",
                 mdep: str = "14000", settle: float = 0.45, trig_sweep: str = "AUTO",
@@ -303,14 +314,14 @@ class Bench:
         frame_dur = 14.0 * tdiv
         use_single = (not force_trig) and (trig_sweep.upper() in ("SING", "NORM", "AUTO"))
         if force_trig:
+            # Wait for fresh frames in AUTO mode, then safely STOP instead of :TFOR
+            # so :WAV:PRE? and :WAV:DATA? always belong to the same acquisition frame.
             o.write(":TRIG:SWE AUTO")
-            wait_s = max(settle, 0.55) + min(2.2, 3.5 * frame_dur)
+            self._ensure_run()
+            wait_s = max(settle, 0.55) + min(1.5, 3.5 * frame_dur)
             self._wait_ms(wait_s)
-            o.write(":TFOR")
-            self._wait_ms(max(0.12, min(0.5, frame_dur + 0.06)))
-            if raw:
-                o.write(":STOP")
-                time.sleep(0.10)
+            self._ensure_stop()
+            time.sleep(0.05)
         elif use_single:
             # Wait for generator/relays to settle, then arm a fresh single trigger to flush stale buffer
             self._wait_ms(max(settle, 0.40))
@@ -393,7 +404,7 @@ class Bench:
                     bufs = [np.frombuffer(blk, dtype=np.uint8)]
                     break
                 time.sleep(0.08)
-        if use_single or raw:
+        if use_single or raw or force_trig:
             self._ensure_run()
         if not bufs:
             raise BenchError("Failed to read waveform data from oscilloscope")
@@ -425,9 +436,9 @@ class Bench:
         cap = self.capture(tdiv=1e-3, vdiv=vdiv, offset=0.0, trig_level=0.0, settle=0.55, force_trig=True)
         mean_v = float(np.mean(cap.v))
         std_v = float(np.std(cap.v))
-        if std_v > max(0.06, 0.08 * abs(expected_v)) or (abs(expected_v) >= 0.5 and abs(mean_v) < 0.3 * abs(expected_v)):
+        if cap.clipped or std_v > max(0.06, 0.08 * abs(expected_v)) or (abs(expected_v) >= 0.5 and abs(mean_v) < 0.3 * abs(expected_v)):
             self._wait_ms(0.45)
-            cap = self.capture(tdiv=1e-3, vdiv=vdiv, offset=0.0, trig_level=0.0, settle=0.60, force_trig=True)
+            cap = self.capture(tdiv=1e-3, vdiv=vdiv, offset=0.0, trig_level=0.0, settle=0.65, force_trig=True)
             mean_v = float(np.mean(cap.v))
         return mean_v
 
